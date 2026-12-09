@@ -7,7 +7,6 @@ muhitida ham, oddiy polling rejimida ham bir xil ishlaydi.
 
 import asyncio
 import logging
-import os
 from typing import Any, Awaitable, Callable
 
 from aiogram import BaseMiddleware, Bot, F, Router
@@ -34,13 +33,11 @@ MIN_WORDS = 3
 _inflight: set[tuple[int, int, str]] = set()  # bir xil so'rovni ikki marta ishga tushirmaslik
 
 
-def allowed_ids() -> set[int]:
-    raw = os.getenv("ALLOWED_USER_IDS", "")
-    return {int(x) for x in raw.replace(" ", "").split(",") if x.strip().isdigit()}
+OWNER_ID = 783181753  # botdan faqat shu foydalanuvchi foydalana oladi
 
 
 class AccessMiddleware(BaseMiddleware):
-    """ALLOWED_USER_IDS berilgan bo'lsa, faqat shu foydalanuvchilar botdan foydalana oladi."""
+    """OWNER_ID dan boshqa hech kimning xabari va tugma bosishi qayta ishlanmaydi."""
 
     async def __call__(
         self,
@@ -49,16 +46,12 @@ class AccessMiddleware(BaseMiddleware):
         data: dict[str, Any],
     ) -> Any:
         user = getattr(event, "from_user", None)
-        allow = allowed_ids()
-        is_myid = isinstance(event, Message) and (event.text or "").startswith("/myid")
-        if not allow or is_myid or (user and user.id in allow):
+        if user and user.id == OWNER_ID:
             return await handler(event, data)
         if isinstance(event, CallbackQuery):
             await event.answer("Ruxsat yo'q", show_alert=True)
         elif isinstance(event, Message):
-            await event.answer(
-                f"Bu bot yopiq. Ruxsat olish uchun ID raqamingizni bot egasiga yuboring: {user.id if user else '?'}"
-            )
+            await event.answer("Bu bot yopiq.")
         return None
 
 
